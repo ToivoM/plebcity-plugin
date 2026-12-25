@@ -34,6 +34,12 @@ tasks.withType(JavaCompile).configureEach {
 	options.release.set(11)
 }
 
+// RuneLite's own logback.xml would write test output to the real ~/.runelite/logs/client.log.
+// Not in src/test/resources, because the run task uses that classpath too.
+tasks.named('test') {
+	systemProperty 'logback.configurationFile', file('config/logback-unit-tests.xml').absolutePath
+}
+
 tasks.register('run', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = pluginMainClass

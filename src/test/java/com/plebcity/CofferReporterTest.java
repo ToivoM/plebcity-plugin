@@ -67,6 +67,14 @@ public class CofferReporterTest
 	}
 
 	@Test
+	public void amountAsParameterIsPosted() throws Exception
+	{
+		receive(ChatMessageType.CLAN_MESSAGE,
+			"<int_0=1000000>Westfalen has deposited <int_0:spacer> coins into the coffer.");
+		assertPosted();
+	}
+
+	@Test
 	public void nothingIsSentWhenOff() throws Exception
 	{
 		enabled = false;
