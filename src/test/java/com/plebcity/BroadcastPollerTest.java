@@ -304,8 +304,9 @@ public class BroadcastPollerTest
 		waitForRequests(1);
 		Thread.sleep(100);
 		poller.stop();
-		assertEquals("cancelled call is not retried", 0, client.dispatcher().runningCallsCount());
+		// OkHttp removes the cancelled call on its own thread. The server would hold it for 3 s.
 		Thread.sleep(500);
+		assertEquals("open call is cancelled", 0, client.dispatcher().runningCallsCount());
 		assertEquals(1, requests.size());
 		assertFalse(poller.isRunning());
 	}
