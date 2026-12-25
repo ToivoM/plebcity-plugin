@@ -114,6 +114,7 @@ public class PlebcityPlugin extends Plugin
 	@Inject
 	private ClientToolbar clientToolbar;
 
+	private CofferReporter cofferReporter;
 	private BroadcastPoller broadcastPoller;
 	private ScheduledFuture<?> eventsFuture;
 	private EventsPanel eventsPanel;
@@ -134,6 +135,9 @@ public class PlebcityPlugin extends Plugin
 	protected void startUp()
 	{
 		linkCheckPending = true;
+		cofferReporter = new CofferReporter(httpClient, gson, config::reportCoffer, this::getToken,
+			() -> apiUrl("api/events/coffer"));
+		log.info("Plebcity coffer reporting is {}", config.reportCoffer() ? "on" : "off");
 		overlayManager.add(broadcastOverlay);
 		mouseManager.registerMouseListener(broadcastOverlay.mouseListener);
 		// A copy of RuneLite's client with a read timeout longer than the server's 25 s wait.
@@ -255,6 +259,10 @@ public class PlebcityPlugin extends Plugin
 		{
 			return;
 		}
+		if ("reportCoffer".equals(event.getKey()))
+		{
+			log.info("Plebcity coffer reporting turned {}", config.reportCoffer() ? "on" : "off");
+		}
 		if ("showEventsPanel".equals(event.getKey()))
 		{
 			if (config.showEventsPanel())
@@ -290,30 +298,10 @@ public class PlebcityPlugin extends Plugin
 		}
 	}
 
-	/**
-	 * Clan coffer reporting. Only the clan's own system broadcast (CLAN_MESSAGE) is looked at; players'
-	 * chat messages are ignored. Only the parsed event (type, player, amount) is ever sent, and only
-	 * when "Report clan coffer events" is on and the account is linked; never the raw message.
-	 */
 	@Subscribe
 	public void onChatMessage(ChatMessage event)
 	{
-		if (event.getType() != ChatMessageType.CLAN_MESSAGE || !config.reportCoffer())
-		{
-			return;
-		}
-
-		CofferMessageParser.CofferEvent coffer = CofferMessageParser.parse(event.getMessage());
-		if (coffer != null)
-		{
-			sendCofferEvent(coffer);
-		}
-		else if (event.getMessage() != null
-			&& CofferMessageParser.clean(event.getMessage()).toLowerCase().contains("coffer"))
-		{
-			// In case Jagex changes the message format. Debug level: not in normal client logs.
-			log.debug("Plebcity unrecognised coffer message: {}", event.getMessage());
-		}
+		cofferReporter.onChatMessage(event);
 	}
 
 	// ------------------------------------------------------------------
@@ -586,42 +574,6 @@ public class PlebcityPlugin extends Plugin
 		configManager.unsetRSProfileConfiguration(PlebcityConfig.GROUP, KEY_TOKEN);
 		showLocalMessage("Your Plebcity link is no longer valid. Enter a new link code in the plugin settings.");
 		eventsPanel.showStatus(EventsPanel.Status.NOT_LINKED);
-	}
-
-	// ------------------------------------------------------------------
-	// Events to the API
-	// ------------------------------------------------------------------
-
-	/**
-	 * Reports a coffer deposit/withdrawal seen in clan chat. The reporter is identified by the token;
-	 * the player who deposited may be someone else in the clan.
-	 */
-	private void sendCofferEvent(CofferMessageParser.CofferEvent event)
-	{
-		final String token = getToken();
-		if (token == null)
-		{
-			log.debug("Plebcity not linked; not sending coffer event");
-			return;
-		}
-		HttpUrl url = apiUrl("api/events/coffer");
-		if (url == null)
-		{
-			return;
-		}
-		Map<String, Object> body = new HashMap<>();
-		body.put("type", event.getType().apiName);
-		body.put("player", event.getPlayer());
-		body.put("amount", event.getAmount());
-		body.put("clientTime", System.currentTimeMillis());
-
-		Request request = new Request.Builder()
-			.url(url)
-			.header("Authorization", "Bearer " + token)
-			.post(RequestBody.create(JSON, gson.toJson(body)))
-			.build();
-		enqueue(request, "coffer", response -> log.debug("Plebcity coffer {} by {} of {} sent",
-			event.getType().apiName, event.getPlayer(), event.getAmount()), null, null);
 	}
 
 	// ------------------------------------------------------------------

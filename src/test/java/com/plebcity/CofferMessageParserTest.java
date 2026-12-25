@@ -43,6 +43,24 @@ public class CofferMessageParserTest
 	}
 
 	@Test
+	public void clanNameAndTags()
+	{
+		String text = "Westfalen has deposited 1,000,000 coins into the coffer.";
+		for (String message : new String[]{
+			text,
+			"[Plebcity] " + text,
+			"<col=ef1020>" + text + "</col>",
+			"[<col=0000ff>Plebcity</col>] <img=3><col=ef1020>" + text + "</col>",
+			"[Plebcity]\u00a0" + text})
+		{
+			CofferMessageParser.CofferEvent e = CofferMessageParser.parse(message);
+			assertEquals(message, CofferMessageParser.Type.DEPOSIT, e.getType());
+			assertEquals(message, "Westfalen", e.getPlayer());
+			assertEquals(message, 1_000_000L, e.getAmount());
+		}
+	}
+
+	@Test
 	public void singleCoin()
 	{
 		CofferMessageParser.CofferEvent e = CofferMessageParser.parse("ToivoM has deposited 1 coin into the coffer.");

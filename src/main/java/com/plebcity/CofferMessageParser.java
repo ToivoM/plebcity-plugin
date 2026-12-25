@@ -14,6 +14,9 @@ final class CofferMessageParser
 	private static final Pattern DEPOSIT = Pattern.compile("^(.+) has deposited ([\\d,]+) coins? into the coffer\\.$");
 	private static final Pattern WITHDRAW = Pattern.compile("^(.+) has withdrawn ([\\d,]+) coins? from the coffer\\.$");
 
+	/** The chatbox shows "[Clan name] " before clan broadcasts; RSNs can't contain brackets. */
+	private static final Pattern CLAN_PREFIX = Pattern.compile("^\\[[^\\]]*]\\s*");
+
 	enum Type
 	{
 		DEPOSIT("deposit"),
@@ -54,7 +57,7 @@ final class CofferMessageParser
 		{
 			return null;
 		}
-		String message = clean(rawMessage);
+		String message = CLAN_PREFIX.matcher(clean(rawMessage)).replaceFirst("");
 		CofferEvent event = match(DEPOSIT, Type.DEPOSIT, message);
 		return event != null ? event : match(WITHDRAW, Type.WITHDRAW, message);
 	}
